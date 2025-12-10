@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BookStore - Thế Giới Sách</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: #f0f2f5;
+        }
+        /* Hiệu ứng ẩn hiện Modal */
+        .modal {
+            transition: opacity 0.25s ease;
+        }
+        /* Tùy chỉnh thanh cuộn */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c53030;
+            border-radius: 4px;
+        }
+        .line-clamp-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .line-clamp-4 {
+            display: -webkit-box;
+            -webkit-line-clamp: 4;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+       
+        /* Hiệu ứng rung giỏ hàng khi thêm */
+        @keyframes shake {
+            0% { transform: rotate(0deg); }
+            25% { transform: rotate(10deg); }
+            50% { transform: rotate(0deg); }
+            75% { transform: rotate(-10deg); }
+            100% { transform: rotate(0deg); }
+        }
+        .cart-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+    </style>
+   
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#C92127',
+                        secondary: '#F39C12',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="text-gray-800">
+
+
+    <!-- HEADER -->
+    <header class="sticky top-0 z-40 bg-white shadow-md">
+        <div class="bg-primary text-white text-xs py-1 text-center hidden md:block">
+            Miễn phí vận chuyển cho đơn hàng từ 250k - Mua ngay hôm nay!
+        </div>
+
+
+        <div class="container mx-auto px-4 py-3">
+            <div class="flex items-center justify-between gap-4">
+                <!-- Logo -->
+                <a href="#" onclick="window.location.reload()" class="text-3xl font-extrabold text-primary tracking-tighter flex items-center gap-2">
+                    <i class="fa-solid fa-book-open"></i> BOOKSTORE
+                </a>
+
+
+                <!-- Search Bar -->
+                <div class="flex-1 max-w-2xl hidden md:flex relative group">
+                    <input type="text" id="search-input" placeholder="Tìm kiếm tựa sách, tác giả..." class="w-full pl-4 pr-12 py-2.5 rounded-lg border border-gray-300 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition shadow-sm" autocomplete="off">
+                    <button onclick="handleSearch()" class="absolute right-0 top-0 h-full px-5 bg-primary text-white rounded-r-lg hover:bg-red-700 transition">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </button>
+                   
+                    <!-- Search Suggestions Box -->
+                    <div id="search-suggestions" class="absolute top-full left-0 w-full bg-white shadow-xl rounded-b-lg z-50 hidden border border-t-0 border-gray-200 max-h-60 overflow-y-auto">
+                        <!-- Gợi ý sẽ được JS thêm vào đây -->
+                    </div>
+                </div>
+
+
+                <!-- Icons & Buttons -->
+                <div class="flex items-center gap-3 md:gap-6">
+                    <!-- Icon Giỏ hàng (Đã thêm sự kiện click) -->
+                    <div onclick="openModal('cart')" id="cart-icon-container" class="relative cursor-pointer group">
+                        <i class="fa-solid fa-cart-shopping text-2xl text-gray-600 group-hover:text-primary transition"></i>
+                        <span id="cart-count" class="absolute -top-2 -right-2 bg-secondary text-white text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full transition-transform duration-200 transform scale-0">0</span>
+                    </div>
+
+
+                    <div class="flex gap-2">
+                        <button onclick="openModal('login')" class="hidden md:block px-4 py-2 text-sm font-bold text-gray-600 border border-gray-300 rounded-lg hover:text-primary hover:border-primary transition">
+                            Đăng nhập
+                        </button>
+                        <button onclick="openModal('register')" class="hidden md:block px-4 py-2 text-sm font-bold text-white bg-primary rounded-lg shadow-md hover:bg-red-700 transition transform hover:-translate-y-0.5">
+                            Đăng ký
+                        </button>
+                        <button onclick="openModal('login')" class="md:hidden text-2xl text-gray-600">
+                            <i class="fa-regular fa-user"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+           
+            <!-- Mobile Search -->
+            <div class="mt-3 md:hidden relative">
+                <input type="text" placeholder="Tìm sách..." class="w-full pl-4 pr-10 py-2 rounded-lg border border-gray-300">
+                <i class="fa-solid fa-magnifying-glass absolute right-3 top-3 text-gray-400"></i>
+            </div>
+        </div>
+    </header>
+
+
+    <!-- NAVIGATION BAR -->
+    <nav class="bg-white border-b border-gray-200 hidden md:block">
+        <div class="container mx-auto px-4">
+            <ul class="flex gap-8 text-sm font-bold uppercase text-gray-600 py-3">
+                <li onclick="window.location.reload()" class="hover:text-primary cursor-pointer border-b-2 border-transparent hover:border-primary transition"><i class="fa-solid fa-bars mr-2"></i> Trang Chủ</li>
+                <li onclick="filterByCategory('all')" class="hover:text-primary cursor-pointer text-primary">Tất cả sách</li>
+                <li onclick="filterByCategory('van-hoc')" class="hover:text-primary cursor-pointer">Sách Văn Học</li>
+                <li onclick="filterByCategory('kinh-te')" class="hover:text-primary cursor-pointer">Sách Kinh Tế</li>
+                <li onclick="filterByCategory('tam-ly')" class="hover:text-primary cursor-pointer">Tâm Lý - Kỹ Năng</li>
+                <li onclick="filterByCategory('ngoai-van')" class="hover:text-primary cursor-pointer">Sách Ngoại Văn</li>
+                <li onclick="filterByCategory('vpp')" class="hover:text-primary cursor-pointer">Văn phòng phẩm</li>
+            </ul>
+        </div>
+    </nav>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="container mx-auto px-4 py-6 space-y-10">
+
+
+        <!-- Banner Slider -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 h-48 md:h-80">
+            <div class="md:col-span-2 bg-gray-200 rounded-xl overflow-hidden relative shadow-lg group">
+                <img src="https://images.unsplash.com/photo-1512820790803-83ca734da794?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80" alt="Banner Chính" class="w-full h-full object-cover transition duration-500 group-hover:scale-105">
+                <div class="absolute inset-0 bg-gradient-to-r from-black/60 to-transparent flex flex-col justify-center px-10">
+                    <span class="text-secondary font-bold text-lg mb-2">Hội Sách Online</span>
+                    <h2 class="text-3xl md:text-5xl font-extrabold text-white mb-4">Giảm giá đến 50%</h2>
+                    <button class="w-fit px-6 py-2 bg-primary text-white font-bold rounded-full hover:bg-red-700 transition">Mua Ngay</button>
+                </div>
+            </div>
+            <div class="bg-blue-100 rounded-xl overflow-hidden relative shadow-md hidden md:block">
+                <img src="https://images.unsplash.com/photo-1495446815901-a7297e633e8d?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80" alt="Banner Phụ" class="w-full h-full object-cover opacity-90">
+                <div class="absolute bottom-4 left-4">
+                    <h3 class="text-xl font-bold text-white drop-shadow-md">Sách Mới Tuyển Chọn</h3>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- SECTION: Flash Sale -->
+        <section id="flash-sale-section">
+            <div class="flex items-center justify-between mb-4 bg-white p-4 rounded-lg shadow-sm border-l-4 border-primary">
+                <div class="flex items-center gap-3">
+                    <h2 class="text-2xl font-bold text-primary flex items-center gap-2">
+                        <i class="fa-solid fa-bolt"></i> FLASH SALE
+                    </h2>
+                    <div class="flex gap-1 text-white text-sm font-bold">
+                        <span class="bg-black p-1 rounded">02</span>:
+                        <span class="bg-black p-1 rounded">15</span>:
+                        <span class="bg-black p-1 rounded">48</span>
+                    </div>
+                </div>
+                <a href="#" onclick="filterByCategory('all')" class="text-gray-500 hover:text-primary font-semibold text-sm">Xem tất cả <i class="fa-solid fa-chevron-right"></i></a>
+            </div>
+
+
+            <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4" id="flash-sale-grid">
+                <!-- Javascript render -->
+            </div>
+        </section>
+
+
+        <!-- SECTION: Danh mục nổi bật -->
+        <section id="categories-section">
+            <h2 class="text-xl font-bold text-gray-800 mb-4 border-b-2 border-gray-200 pb-2 inline-block">Danh Mục Nổi Bật</h2>
+            <div class="grid grid-cols-3 md:grid-cols-6 gap-4 text-center">
+                <div onclick="filterByCategory('van-hoc')" class="bg-white p-4 rounded-lg shadow hover:shadow-lg transition cursor-pointer group">
+                    <img src="https://cdn-icons-png.flaticon.com/512/2232/2232688.png" alt="Văn học" class="w-12 h-12 mx-auto mb-2 group-hover:scale-110 transition">
+                    <span class="text-sm font-semibold">Văn Học</span>
+                </div>
+                <div onclick="filterByCategory('kinh-te')" class="bg-white p-4 rounded-lg shadow hover:shadow-lg transition cursor-pointer group">
+                    <img src="https://cdn-icons-png.flaticon.com/512/3081/3081559.png" alt="Kinh tế" class="w-12 h-12 mx-auto mb-2 group-hover:scale-110 transition">
+                    <span class="text-sm font-semibold">Kinh Tế</span>
+                </div>
+                <div onclick="filterByCategory('thieu-nhi')" class="bg-white p-4 rounded-lg shadow hover:shadow-lg transition cursor-pointer group">
+                    <img src="https://cdn-icons-png.flaticon.com/512/2436/2436874.png" alt="Thiếu nhi" class="w-12 h-12 mx-auto mb-2 group-hover:scale-110 transition">
+                    <span class="text-sm font-semibold">Thiếu Nhi</span>
+                </div>
+                <div onclick="filterByCategory('tam-ly')" class="bg-white p-4 rounded-lg shadow hover:shadow-lg transition cursor-pointer group">
+                    <img src="https://cdn-icons-png.flaticon.com/512/3389/3389081.png" alt="Tâm lý" class="w-12 h-12 mx-auto mb-2 group-hover:scale-110 transition">
+                    <span class="text-sm font-semibold">Tâm Lý</span>
+                </div>
+                <div onclick="filterByCategory('ngoai-van')" class="bg-white p-4 rounded-lg shadow hover:shadow-lg transition cursor-pointer group">
+                    <img src="https://cdn-icons-png.flaticon.com/512/2230/2230606.png" alt="Ngoại ngữ" class="w-12 h-12 mx-auto mb-2 group-hover:scale-110 transition">
+                    <span class="text-sm font-semibold">Ngoại Ngữ</span>
+                </div>
+                <div onclick="filterByCategory('vpp')" class="bg-white p-4 rounded-lg shadow hover:shadow-lg transition cursor-pointer group">
+                    <img src="https://cdn-icons-png.flaticon.com/512/1048/1048927.png" alt="VPP" class="w-12 h-12 mx-auto mb-2 group-hover:scale-110 transition">
+                    <span class="text-sm font-semibold">Văn Phòng Phẩm</span>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- SECTION: Danh sách sản phẩm chính -->
+        <section id="main-product-section">
+            <div class="flex items-center justify-between mb-4">
+                <h2 id="section-title" class="text-xl font-bold text-gray-800">Gợi Ý Dành Riêng Cho Bạn</h2>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4" id="main-grid">
+                <!-- Javascript render -->
+            </div>
+            <!-- Nút Xem Thêm (Load More) -->
+            <div class="text-center mt-8" id="load-more-container">
+                <button onclick="loadMoreBooks()" class="px-8 py-2 border-2 border-primary text-primary font-bold rounded-lg hover:bg-primary hover:text-white transition">
+                    Xem Thêm (<span id="remaining-count"></span>)
+                </button>
+            </div>
+        </section>
+
+
+    </main>
+
+
+    <!-- FOOTER -->
+    <footer class="bg-white pt-10 pb-6 border-t border-gray-200 mt-10">
+        <div class="container mx-auto px-4">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
+                <div>
+                    <a href="#" class="text-2xl font-extrabold text-primary flex items-center gap-2 mb-4">
+                        <i class="fa-solid fa-book-open"></i> BOOKSTORE
+                    </a>
+                    <p class="text-gray-500 text-sm mb-4">Lầu 5, 387-389 Hai Bà Trưng, Quận 3, TP HCM</p>
+                    <p class="text-gray-500 text-sm">Công Ty Cổ Phần Phát Hành Sách TP HCM - BOOKSTORE</p>
+                </div>
+                 <div>
+                    <h3 class="font-bold text-gray-800 mb-4">HỖ TRỢ KHÁCH HÀNG</h3>
+                    <ul class="text-sm text-gray-500 space-y-2">
+                        <li><a href="#" onclick="openInfoModal('support-faq')" class="hover:text-primary">Câu hỏi thường gặp</a></li>
+                        <li><a href="#" onclick="openInfoModal('support-request')" class="hover:text-primary">Gửi yêu cầu hỗ trợ</a></li>
+                        <li><a href="#" onclick="openInfoModal('support-guide')" class="hover:text-primary">Hướng dẫn đặt hàng</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="font-bold text-gray-800 mb-4">CHÍNH SÁCH</h3>
+                    <ul class="text-sm text-gray-500 space-y-2">
+                        <li><a href="#" onclick="openInfoModal('policy-privacy')" class="hover:text-primary">Chính sách bảo mật</a></li>
+                        <li><a href="#" onclick="openInfoModal('policy-payment')" class="hover:text-primary">Chính sách thanh toán</a></li>
+                        <li><a href="#" onclick="openInfoModal('policy-return')" class="hover:text-primary">Chính sách đổi trả</a></li>
+                    </ul>
+                </div>
+                 <div>
+                    <h3 class="font-bold text-gray-800 mb-4">KẾT NỐI</h3>
+                    <p class="text-sm text-gray-500 mb-2">Đăng ký nhận tin khuyến mãi</p>
+                     <div class="flex">
+                        <input id="newsletter-email" type="email" placeholder="Email..." class="w-full px-3 py-2 border border-gray-300 rounded-l-lg text-sm focus:outline-none focus:border-primary">
+                        <button onclick="registerNewsletter()" class="bg-primary text-white px-4 py-2 rounded-r-lg text-sm font-bold hover:bg-red-700">Gửi</button>
+                    </div>
+                </div>
+            </div>
+            <div class="text-center text-xs text-gray-400 pt-6 border-t border-gray-100">
+                &copy; 2025 BookStore. All rights reserved.
+            </div>
+        </div>
+    </footer>
+
+
+    <!-- MODAL OVERLAY CHUNG -->
+    <div id="modal-overlay" class="fixed inset-0 bg-black bg-opacity-60 z-50 hidden flex items-center justify-center opacity-0 transition-opacity duration-300 p-4">
+       
+        <!-- LOGIN FORM -->
+        <div id="login-modal" class="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4 overflow-hidden transform scale-95 transition-transform duration-300 hidden">
+            <div class="flex justify-between items-center p-5 border-b border-gray-100">
+                <h3 class="text-xl font-bold text-primary">Đăng Nhập</h3>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div class="p-6">
+                <form onsubmit="event.preventDefault(); alert('Đăng nhập thành công! (Demo)'); closeModal();">
+                    <input type="text" class="w-full px-4 py-2 mb-4 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50" placeholder="Email/SĐT">
+                    <input type="password" class="w-full px-4 py-2 mb-4 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50" placeholder="Mật khẩu">
+                    <button type="submit" class="w-full bg-primary text-white font-bold py-3 rounded-lg hover:bg-red-700 transition">Đăng Nhập</button>
+                </form>
+                <div class="mt-4 text-center text-sm">Chưa có tài khoản? <a href="#" onclick="switchModal('register')" class="text-primary font-bold">Đăng ký</a></div>
+            </div>
+        </div>
+
+
+        <!-- REGISTER FORM -->
+        <div id="register-modal" class="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4 overflow-hidden transform scale-95 transition-transform duration-300 hidden">
+            <div class="flex justify-between items-center p-5 border-b border-gray-100">
+                <h3 class="text-xl font-bold text-primary">Đăng Ký</h3>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div class="p-6">
+                <form onsubmit="event.preventDefault(); alert('Đăng ký thành công!'); closeModal();">
+                    <input type="text" class="w-full px-4 py-2 mb-4 border border-gray-300 rounded-lg" placeholder="Họ tên">
+                    <input type="tel" class="w-full px-4 py-2 mb-4 border border-gray-300 rounded-lg" placeholder="SĐT">
+                    <input type="password" class="w-full px-4 py-2 mb-4 border border-gray-300 rounded-lg" placeholder="Mật khẩu">
+                    <button type="submit" class="w-full bg-primary text-white font-bold py-3 rounded-lg hover:bg-red-700">Đăng Ký</button>
+                </form>
+                <div class="mt-4 text-center text-sm">Đã có tài khoản? <a href="#" onclick="switchModal('login')" class="text-primary font-bold">Đăng nhập</a></div>
+            </div>
+        </div>
+
+
+        <!-- PRODUCT DETAIL MODAL -->
+        <div id="product-modal" class="bg-white rounded-xl shadow-2xl w-full max-w-4xl mx-auto overflow-hidden transform scale-95 transition-transform duration-300 hidden max-h-[90vh] overflow-y-auto">
+            <div class="relative">
+                <button onclick="closeModal()" class="absolute top-4 right-4 text-gray-400 hover:text-primary z-10 bg-white rounded-full p-1 shadow-md">
+                    <i class="fa-solid fa-xmark text-2xl"></i>
+                </button>
+               
+                <div class="grid grid-cols-1 md:grid-cols-2">
+                    <div class="p-8 bg-gray-50 flex items-center justify-center">
+                        <img id="modal-img" src="" alt="Sách" class="max-h-80 object-contain shadow-lg rounded">
+                    </div>
+                   
+                    <div class="p-8 flex flex-col">
+                        <span id="modal-category" class="text-xs font-bold text-primary uppercase tracking-wider mb-2">Văn Học</span>
+                        <h2 id="modal-title" class="text-2xl font-bold text-gray-800 mb-2">Tên Sách Ở Đây</h2>
+                        <p id="modal-author" class="text-gray-500 mb-4">Tác giả: Nguyễn Văn A</p>
+                       
+                        <div class="flex items-end gap-3 mb-6">
+                            <span id="modal-price" class="text-3xl font-bold text-primary">100.000 đ</span>
+                            <span id="modal-original" class="text-lg text-gray-400 line-through mb-1">150.000 đ</span>
+                            <span id="modal-discount" class="bg-red-100 text-primary text-xs font-bold px-2 py-1 rounded mb-2">-33%</span>
+                        </div>
+                       
+                        <p class="font-bold text-gray-700 mb-2">Mô tả ngắn:</p>
+                        <p id="modal-desc" class="text-gray-600 text-sm leading-relaxed mb-6 line-clamp-4"></p>
+                       
+                        <div class="mt-auto flex gap-4">
+                            <div class="flex items-center border border-gray-300 rounded-lg">
+                                <button onclick="adjustModalQty(-1)" class="px-3 py-2 hover:bg-gray-100 text-gray-600">-</button>
+                                <input id="modal-qty" type="text" value="1" class="w-10 text-center focus:outline-none text-sm font-bold" readonly>
+                                <button onclick="adjustModalQty(1)" class="px-3 py-2 hover:bg-gray-100 text-gray-600">+</button>
+                            </div>
+                            <!-- Nút thêm vào giỏ hàng với sự kiện onclick mới -->
+                            <button id="add-to-cart-btn" class="flex-1 bg-primary text-white font-bold py-3 rounded-lg hover:bg-red-700 transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-cart-plus"></i> Thêm vào giỏ hàng
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- CART MODAL (GIỎ HÀNG) -->
+        <div id="cart-modal" class="bg-white rounded-xl shadow-2xl w-full max-w-2xl mx-auto overflow-hidden transform scale-95 transition-transform duration-300 hidden max-h-[90vh] flex flex-col">
+            <div class="flex justify-between items-center p-5 border-b border-gray-100 bg-white sticky top-0 z-10">
+                <h3 class="text-xl font-bold text-primary flex items-center gap-2"><i class="fa-solid fa-cart-shopping"></i> Giỏ Hàng Của Bạn</h3>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+           
+            <!-- Danh sách sản phẩm trong giỏ -->
+            <div id="cart-items-container" class="p-6 overflow-y-auto flex-grow min-h-[200px]">
+                <div class="text-center text-gray-500 py-10">
+                    <i class="fa-solid fa-cart-arrow-down text-4xl mb-3 text-gray-300"></i>
+                    <p>Giỏ hàng đang trống</p>
+                    <button onclick="closeModal()" class="mt-4 text-primary font-bold hover:underline">Tiếp tục mua sắm</button>
+                </div>
+            </div>
+
+
+            <!-- Footer giỏ hàng: Tổng tiền & Thanh toán -->
+            <div id="cart-footer" class="p-5 border-t border-gray-100 bg-gray-50 hidden">
+                <div class="flex justify-between items-center mb-4">
+                    <span class="font-bold text-gray-700">Tổng cộng:</span>
+                    <span id="cart-total" class="text-2xl font-bold text-primary">0 đ</span>
+                </div>
+                <button onclick="openModal('payment')" class="w-full bg-primary text-white font-bold py-3 rounded-lg hover:bg-red-700 transition shadow-lg">
+                    TIẾN HÀNH THANH TOÁN
+                </button>
+            </div>
+        </div>
+
+
+        <!-- PAYMENT MODAL (THANH TOÁN QR) -->
+        <div id="payment-modal" class="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4 overflow-hidden transform scale-95 transition-transform duration-300 hidden">
+            <div class="flex justify-between items-center p-5 border-b border-gray-100">
+                <h3 class="text-xl font-bold text-primary">Thanh Toán QR Code</h3>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div class="p-8 flex flex-col items-center justify-center">
+                <p class="text-center text-gray-600 mb-4 text-sm">Vui lòng quét mã QR bên dưới để thanh toán đơn hàng.</p>
+               
+                <div class="bg-white p-2 rounded-lg shadow-md border border-gray-200 mb-6">
+                    <!-- Ảnh QR Code của người dùng -->
+                    <img src="Screenshot 2025-12-03 140849.png" alt="QR Code Thanh Toán" class="w-64 h-64 object-contain">
+                    <p class="text-xs text-center text-gray-400 mt-2 italic">Mã QR Ngân Hàng ACB</p>
+                </div>
+               
+                <div class="w-full bg-gray-100 p-3 rounded-lg mb-4 text-center">
+                    <p class="text-xs text-gray-500">Số tiền cần thanh toán</p>
+                    <p id="payment-amount" class="text-xl font-bold text-primary">0 đ</p>
+                </div>
+
+
+                <button onclick="alert('Thanh toán thành công! Cảm ơn bạn đã mua hàng.'); window.location.reload();" class="w-full bg-green-600 text-white font-bold py-3 rounded-lg hover:bg-green-700 transition">
+                    <i class="fa-solid fa-check"></i> ĐÃ THANH TOÁN
+                </button>
+            </div>
+        </div>
+
+
+        <!-- INFO MODAL (CHÍNH SÁCH & HỖ TRỢ) - MỚI -->
+        <div id="info-modal" class="bg-white rounded-xl shadow-2xl w-full max-w-2xl mx-4 overflow-hidden transform scale-95 transition-transform duration-300 hidden max-h-[85vh] flex flex-col">
+            <div class="flex justify-between items-center p-5 border-b border-gray-100 bg-white sticky top-0 z-10">
+                <h3 id="info-title" class="text-xl font-bold text-primary">Tiêu Đề Chính Sách</h3>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div class="p-6 overflow-y-auto">
+                <div id="info-content" class="text-gray-700 text-sm leading-relaxed space-y-4">
+                    <!-- Nội dung sẽ được JS chèn vào -->
+                </div>
+            </div>
+        </div>
+
+
+    </div>
+
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // DỮ LIỆU SÁCH MỞ RỘNG (GỐC)
+        const baseBooks = [
+            // --- VĂN HỌC ---
+            { id: 1, category: 'van-hoc', title: "Nhà Giả Kim", author: "Paulo Coelho", price: 63000, original: 79000, img: "https://images.unsplash.com/photo-1544947950-fa07a98d237f?auto=format&fit=crop&q=80&w=300", discount: "-20%", desc: "Cuốn sách bán chạy nhất mọi thời đại, kể về hành trình đi tìm kho báu của chàng chăn cừu Santiago." },
+            { id: 2, category: 'van-hoc', title: "Cây Cam Ngọt Của Tôi", author: "Jose Mauro", price: 86400, original: 108000, img: "https://images.unsplash.com/photo-1543002588-bfa74002ed7e?auto=format&fit=crop&q=80&w=300", discount: "-20%", desc: "Một câu chuyện cảm động về tuổi thơ, nỗi đau và sự trưởng thành." },
+            { id: 3, category: 'van-hoc', title: "Rừng Na Uy", author: "Haruki Murakami", price: 110000, original: 135000, img: "https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&q=80&w=300", discount: "-18%", desc: "Tiểu thuyết kinh điển về tình yêu và sự mất mát của tuổi trẻ." },
+            { id: 4, category: 'van-hoc', title: "Tắt Đèn", author: "Ngô Tất Tố", price: 45000, original: 50000, img: "https://images.unsplash.com/photo-1532012197267-da84d127e765?auto=format&fit=crop&q=80&w=300", discount: "-10%", desc: "Tác phẩm hiện thực phê phán xuất sắc của văn học Việt Nam." },
+            { id: 20, category: 'van-hoc', title: "Mắt Biếc", author: "Nguyễn Nhật Ánh", price: 90000, original: 110000, img: "vn-11134207-820l4-mh8vjqjsdvd5c6.webp", discount: "-18%", desc: "Câu chuyện tình yêu trong sáng nhưng đầy tiếc nuối của Ngạn và Hà Lan." },
+            { id: 21, category: 'van-hoc', title: "Số Đỏ", author: "Vũ Trọng Phụng", price: 60000, original: 75000, img: "https://images.unsplash.com/photo-1589829085413-56de8ae18c73?auto=format&fit=crop&q=80&w=300", discount: "-20%", desc: "Tiểu thuyết trào phúng xuất sắc nhất của văn học hiện thực phê phán." },
+
+
+            // --- KINH TẾ ---
+            { id: 5, category: 'kinh-te', title: "Người Giàu Có Nhất Thành Babylon", author: "George S. Clason", price: 90000, original: 120000, img: "https://images.unsplash.com/photo-1592496431122-2349e0fbc666?auto=format&fit=crop&q=80&w=300", discount: "-25%", desc: "Những nguyên tắc làm giàu bất biến từ ngàn xưa." },
+            { id: 6, category: 'kinh-te', title: "Cha Giàu Cha Nghèo", author: "Robert Kiyosaki", price: 85000, original: 110000, img: "cha-giau-cha-ngheo (1).jpg", discount: "-22%", desc: "Thay đổi tư duy về tiền bạc để đạt được tự do tài chính." },
+            { id: 7, category: 'kinh-te', title: "Marketing Giỏi Phải Kiếm Được Tiền", author: "Sergio Zyman", price: 120000, original: 150000, img: "https://images.unsplash.com/photo-1550399105-c4db5fb85c18?auto=format&fit=crop&q=80&w=300", discount: "-20%", desc: "Bí quyết marketing thực chiến từ cựu CMO Coca-Cola." },
+            { id: 22, category: 'kinh-te', title: "Khởi Nghiệp Tinh Gọn", author: "Eric Ries", price: 135000, original: 155000, img: "https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&q=80&w=300", discount: "-13%", desc: "Phương pháp khởi nghiệp hiện đại giúp giảm thiểu rủi ro." },
+            { id: 23, category: 'kinh-te', title: "Nhà Đầu Tư Thông Minh", author: "Benjamin Graham", price: 180000, original: 220000, img: "nha-dau-thu-thong-minh-tb.webp", discount: "-18%", desc: "Cuốn sách 'gối đầu giường' của mọi nhà đầu tư chứng khoán." },
+
+
+            // --- TÂM LÝ - KỸ NĂNG ---
+            { id: 8, category: 'tam-ly', title: "Đắc Nhân Tâm", author: "Dale Carnegie", price: 76000, original: 86000, img: "https://images.unsplash.com/photo-1589829085413-56de8ae18c73?auto=format&fit=crop&q=80&w=300", discount: "-12%", desc: "Nghệ thuật thu phục lòng người, cuốn sách kỹ năng sống hay nhất mọi thời đại." },
+            { id: 9, category: 'tam-ly', title: "Tuổi Trẻ Đáng Giá Bao Nhiêu", author: "Rosie Nguyễn", price: 72000, original: 90000, img: "https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&q=80&w=300", discount: "-20%", desc: "Cuốn sách truyền cảm hứng sống tích cực cho người trẻ." },
+            { id: 10, category: 'tam-ly', title: "Tâm Lý Học Về Tiền", author: "Morgan Housel", price: 150000, original: 180000, img: "https://images.unsplash.com/photo-1554415707-6e8cfc93fe23?auto=format&fit=crop&q=80&w=300", discount: "-15%", desc: "Góc nhìn mới mẻ về cách chúng ta tư duy và hành xử với tiền bạc." },
+            { id: 24, category: 'tam-ly', title: "Hiểu Về Trái Tim", author: "Minh Niệm", price: 120000, original: 140000, img: "https://images.unsplash.com/photo-1518020382113-a7e8fc38eac9?auto=format&fit=crop&q=80&w=300", discount: "-14%", desc: "Hành trình khám phá nội tâm và chữa lành tâm hồn." },
+            { id: 25, category: 'tam-ly', title: "Dám Bị Ghét", author: "Kishimi Ichiro", price: 96000, original: 120000, img: "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=300", discount: "-20%", desc: "Triết lý Adler giúp bạn sống tự do và hạnh phúc." },
+
+
+            // --- THIẾU NHI ---
+            { id: 11, category: 'thieu-nhi', title: "Harry Potter và Hòn Đá Phù Thủy", author: "J.K. Rowling", price: 155000, original: 200000, img: "https://images.unsplash.com/photo-1626618012641-bfbca5a31239?auto=format&fit=crop&q=80&w=300", discount: "-22%", desc: "Khởi đầu của chuyến phiêu lưu kỳ diệu vào thế giới phù thủy." },
+            { id: 12, category: 'thieu-nhi', title: "Hoàng Tử Bé", author: "Antoine de Saint-Exupéry", price: 55000, original: 75000, img: "https://images.unsplash.com/photo-1618666012174-83b441c0bc76?auto=format&fit=crop&q=80&w=300", discount: "-26%", desc: "Câu chuyện ngụ ngôn triết lý dành cho cả trẻ em và người lớn." },
+            { id: 13, category: 'thieu-nhi', title: "Dế Mèn Phiêu Lưu Ký", author: "Tô Hoài", price: 40000, original: 50000, img: "https://images.unsplash.com/photo-1464746133101-a2c3f88e0dd9?auto=format&fit=crop&q=80&w=300", discount: "-20%", desc: "Cuộc phiêu lưu đầy thú vị của chú Dế Mèn." },
+            { id: 26, category: 'thieu-nhi', title: "Truyện Tranh Doraemon Tập 1", author: "Fujiko F Fujio", price: 25000, original: 25000, img: "s-l1600.webp", discount: "0%", desc: "Chú mèo máy thông minh đến từ tương lai." },
+            { id: 27, category: 'thieu-nhi', title: "Thần Đồng Đất Việt", author: "Lê Linh", price: 30000, original: 30000, img: "vn-11134207-7r98o-lwi1utuly3fddf.webp", discount: "0%", desc: "Bộ truyện tranh lịch sử Việt Nam hài hước và ý nghĩa." },
+
+
+            // --- NGOẠI VĂN ---
+            { id: 14, category: 'ngoai-van', title: "Sapiens: A Brief History of Humankind", author: "Yuval Noah Harari", price: 250000, original: 300000, img: "https://images.unsplash.com/photo-1541963463532-d68292c34b19?auto=format&fit=crop&q=80&w=300", discount: "-15%", desc: "Lược sử loài người bằng tiếng Anh." },
+            { id: 15, category: 'ngoai-van', title: "Think Like a Monk", author: "Jay Shetty", price: 220000, original: 250000, img: "https://images.unsplash.com/photo-1516979187457-637abb4f9353?auto=format&fit=crop&q=80&w=300", discount: "-12%", desc: "Rèn luyện tâm trí để tìm thấy bình yên và mục đích sống." },
+            { id: 28, category: 'ngoai-van', title: "Atomic Habits", author: "James Clear", price: 280000, original: 320000, img: "https://images.unsplash.com/photo-1589829085413-56de8ae18c73?auto=format&fit=crop&q=80&w=300", discount: "-12%", desc: "Xây dựng thói quen tốt và từ bỏ thói quen xấu." },
+
+
+            // --- VĂN PHÒNG PHẨM ---
+            { id: 16, category: 'vpp', title: "Sổ Tay Bìa Da Cao Cấp", author: "Fahasa", price: 120000, original: 150000, img: "https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&q=80&w=300", discount: "-20%", desc: "Sổ tay ghi chép sang trọng, giấy chất lượng cao." },
+            { id: 17, category: 'vpp', title: "Bộ Bút Màu Marker 24 Cây", author: "Deli", price: 95000, original: 120000, img: "https://images.unsplash.com/photo-1513542789411-b6a5d4f31634?auto=format&fit=crop&q=80&w=300", discount: "-21%", desc: "Màu sắc tươi sáng, phù hợp vẽ tranh và đánh dấu." },
+            { id: 18, category: 'vpp', title: "Balo Học Sinh Chống Gù", author: "Mr Vui", price: 450000, original: 600000, img: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&q=80&w=300", discount: "-25%", desc: "Balo thiết kế khoa học bảo vệ cột sống cho bé." },
+            { id: 19, category: 'vpp', title: "Máy Tính Bỏ Túi Casio", author: "Casio", price: 550000, original: 600000, img: "https://images.unsplash.com/photo-1587145820266-a5951ee6f620?auto=format&fit=crop&q=80&w=300", discount: "-8%", desc: "Máy tính khoa học chính hãng, bảo hành 5 năm." },
+            { id: 29, category: 'vpp', title: "Hộp Bút Chì Màu 12 Cây", author: "Thiên Long", price: 35000, original: 45000, img: "https://images.unsplash.com/photo-1513542789411-b6a5d4f31634?auto=format&fit=crop&q=80&w=300", discount: "-22%", desc: "Bút chì màu chất lượng cao cho bé thỏa sức sáng tạo." },
+            { id: 30, category: 'vpp', title: "Bộ Thước Kẻ Học Sinh", author: "Deli", price: 15000, original: 20000, img: "569_0_wp4_72144bea23e84cc1b5509928fad5257a.jpg", discount: "-25%", desc: "Bộ dụng cụ đo lường chính xác, bền đẹp." },
+        ];
+
+
+        // TẠO THÊM SÁCH ĐỂ DEMO LOAD MORE (Nhân bản dữ liệu lên)
+        let books = [...baseBooks];
+        // Nhân bản thêm 2 lần để có nhiều sách (tổng cộng khoảng 90 cuốn)
+        for (let i = 0; i < 2; i++) {
+            baseBooks.forEach(b => {
+                books.push({ ...b, id: books.length + 1, title: b.title + ` (Bản ${i+2})` });
+            });
+        }
+
+
+        // BIẾN QUẢN LÝ LOAD MORE
+        let currentFilteredBooks = []; // Danh sách sách đang hiển thị (theo bộ lọc)
+        let displayedCount = 10;       // Số lượng sách hiển thị ban đầu
+        const itemsPerLoad = 10;       // Số lượng sách thêm mỗi lần bấm "Xem Thêm"
+
+
+        // NỘI DUNG CHÍNH SÁCH & HỖ TRỢ
+        const infoContent = {
+            'policy-privacy': `
+                <p><strong>1. Mục đích thu thập thông tin:</strong> Chúng tôi thu thập thông tin cá nhân chỉ cần thiết nhằm phục vụ cho các mục đích: Đơn hàng, Duy trì tài khoản, Chăm sóc khách hàng.</p>
+                <p><strong>2. Phạm vi sử dụng thông tin:</strong> Thông tin cá nhân thu thập được sẽ chỉ được sử dụng trong nội bộ công ty.</p>
+                <p><strong>3. Thời gian lưu trữ thông tin:</strong> Thông tin cá nhân của khách hàng sẽ được lưu trữ cho đến khi khách hàng có yêu cầu hủy bỏ.</p>
+                <p><strong>4. Cam kết bảo mật:</strong> Chúng tôi cam kết bảo mật thông tin cá nhân của bạn bằng mọi cách thức có thể.</p>
+            `,
+            'policy-payment': `
+                <p><strong>Các phương thức thanh toán:</strong></p>
+                <ul class="list-disc pl-5 mt-2">
+                    <li>Thanh toán tiền mặt khi nhận hàng (COD).</li>
+                    <li>Thanh toán qua chuyển khoản ngân hàng (QR Code).</li>
+                    <li>Thanh toán qua ví điện tử (Momo, ZaloPay).</li>
+                </ul>
+                <p class="mt-4"><strong>Lưu ý:</strong> Với đơn hàng trên 2.000.000đ, quý khách vui lòng thanh toán trước 50% giá trị đơn hàng.</p>
+            `,
+            'policy-return': `
+                <p><strong>Điều kiện đổi trả:</strong></p>
+                <ul class="list-disc pl-5 mt-2">
+                    <li>Sản phẩm còn nguyên tem, mác, chưa qua sử dụng.</li>
+                    <li>Sản phẩm bị lỗi kỹ thuật hoặc hư hỏng do vận chuyển.</li>
+                    <li>Thời gian đổi trả: Trong vòng 7 ngày kể từ ngày nhận hàng.</li>
+                </ul>
+                <p class="mt-4"><strong>Quy trình:</strong> Liên hệ hotline -> Gửi hàng về trung tâm -> Kiểm tra -> Hoàn tiền/Đổi mới.</p>
+            `,
+            'support-faq': `
+                <p><strong>Q: Phí vận chuyển được tính như thế nào?</strong><br>A: Miễn phí vận chuyển cho đơn hàng từ 250k. Đơn dưới 250k phí ship đồng giá 30k toàn quốc.</p>
+                <p class="mt-4"><strong>Q: Bao lâu tôi nhận được hàng?</strong><br>A: Nội thành TP.HCM: 1-2 ngày. Các tỉnh khác: 3-5 ngày.</p>
+                <p class="mt-4"><strong>Q: Tôi có thể hủy đơn hàng không?</strong><br>A: Có, bạn có thể hủy trước khi đơn hàng chuyển sang trạng thái "Đang giao".</p>
+            `,
+            'support-request': `
+                <p>Để gửi yêu cầu hỗ trợ, vui lòng liên hệ:</p>
+                <ul class="list-disc pl-5 mt-2">
+                    <li>Hotline: 1900 636 467</li>
+                    <li>Email: hotro@bookstore.com</li>
+                    <li>Zalo OA: BookStore Official</li>
+                </ul>
+                <p class="mt-4">Thời gian làm việc: 8h00 - 17h30 (Thứ 2 - Thứ 7).</p>
+            `,
+            'support-guide': `
+                <p><strong>Bước 1:</strong> Tìm kiếm sản phẩm tại ô tìm kiếm hoặc qua danh mục.</p>
+                <p><strong>Bước 2:</strong> Chọn sản phẩm và bấm "Thêm vào giỏ hàng".</p>
+                <p><strong>Bước 3:</strong> Vào giỏ hàng kiểm tra lại số lượng.</p>
+                <p><strong>Bước 4:</strong> Bấm "Thanh toán", điền thông tin giao hàng và chọn phương thức thanh toán.</p>
+                <p><strong>Bước 5:</strong> Bấm "Đặt hàng" và chờ nhận sách nhé!</p>
+            `
+        };
+
+
+        // Format tiền
+        function formatCurrency(amount) {
+            return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+        }
+
+
+        // QUẢN LÝ GIỎ HÀNG
+        let cart = [];
+
+
+        function addToCart(bookId, qty = 1) {
+            const book = books.find(b => b.id === bookId);
+            if (!book) return;
+
+
+            const existingItem = cart.find(item => item.id === bookId);
+            if (existingItem) {
+                existingItem.qty += qty;
+            } else {
+                cart.push({ ...book, qty: qty });
+            }
+
+
+            updateCartCount();
+            animateCartIcon();
+            closeModal(); // Đóng modal chi tiết sản phẩm
+        }
+
+
+        function updateCartCount() {
+            const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
+            const badge = document.getElementById('cart-count');
+            badge.innerText = totalQty;
+           
+            if (totalQty > 0) {
+                badge.classList.remove('scale-0');
+            } else {
+                badge.classList.add('scale-0');
+            }
+        }
+
+
+        function animateCartIcon() {
+            const icon = document.getElementById('cart-icon-container');
+            icon.classList.add('cart-shake');
+            setTimeout(() => {
+                icon.classList.remove('cart-shake');
+            }, 500);
+        }
+
+
+        function renderCartItems() {
+            const container = document.getElementById('cart-items-container');
+            const footer = document.getElementById('cart-footer');
+            const totalEl = document.getElementById('cart-total');
+
+
+            if (cart.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-gray-500 py-10">
+                        <i class="fa-solid fa-cart-arrow-down text-4xl mb-3 text-gray-300"></i>
+                        <p>Giỏ hàng đang trống</p>
+                        <button onclick="closeModal()" class="mt-4 text-primary font-bold hover:underline">Tiếp tục mua sắm</button>
+                    </div>`;
+                footer.classList.add('hidden');
+                return;
+            }
+
+
+            footer.classList.remove('hidden');
+            let html = '';
+            let totalPrice = 0;
+
+
+            cart.forEach(item => {
+                totalPrice += item.price * item.qty;
+                html += `
+                    <div class="flex gap-4 mb-4 pb-4 border-b border-gray-100 last:border-0 last:mb-0 last:pb-0">
+                        <img src="${item.img}" class="w-16 h-20 object-cover rounded border border-gray-200">
+                        <div class="flex-1">
+                            <h4 class="font-bold text-gray-800 line-clamp-1 text-sm">${item.title}</h4>
+                            <p class="text-primary font-bold text-sm">${formatCurrency(item.price)}</p>
+                            <div class="flex items-center gap-2 mt-2">
+                                <button onclick="updateCartItem(${item.id}, -1)" class="w-6 h-6 rounded bg-gray-100 text-gray-600 flex items-center justify-center hover:bg-gray-200">-</button>
+                                <span class="text-sm font-bold w-6 text-center">${item.qty}</span>
+                                <button onclick="updateCartItem(${item.id}, 1)" class="w-6 h-6 rounded bg-gray-100 text-gray-600 flex items-center justify-center hover:bg-gray-200">+</button>
+                                <button onclick="removeFromCart(${item.id})" class="ml-auto text-gray-400 hover:text-red-500 text-xs"><i class="fa-solid fa-trash"></i> Xóa</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+
+            container.innerHTML = html;
+            totalEl.innerText = formatCurrency(totalPrice);
+            document.getElementById('payment-amount').innerText = formatCurrency(totalPrice);
+        }
+
+
+        function updateCartItem(id, change) {
+            const item = cart.find(i => i.id === id);
+            if (item) {
+                item.qty += change;
+                if (item.qty <= 0) {
+                    removeFromCart(id);
+                } else {
+                    renderCartItems();
+                    updateCartCount();
+                }
+            }
+        }
+
+
+        function removeFromCart(id) {
+            cart = cart.filter(i => i.id !== id);
+            renderCartItems();
+            updateCartCount();
+        }
+
+
+
+
+        // UI LOGIC
+        function createBookCard(book) {
+            return `
+                <div onclick="openProductModal(${book.id})" class="bg-white rounded-lg shadow-sm hover:shadow-xl transition duration-300 border border-gray-100 overflow-hidden group flex flex-col h-full relative cursor-pointer">
+                    <div class="absolute top-2 right-2 bg-primary text-white text-xs font-bold px-2 py-1 rounded shadow-md z-10">${book.discount}</div>
+                    <div class="h-48 overflow-hidden relative p-4 flex items-center justify-center bg-gray-50">
+                        <img src="${book.img}" alt="${book.title}" class="h-full object-contain shadow-md group-hover:scale-110 transition duration-500">
+                    </div>
+                    <div class="p-3 flex flex-col flex-grow">
+                        <h3 class="text-sm font-semibold text-gray-800 line-clamp-2 mb-1 group-hover:text-primary h-10" title="${book.title}">${book.title}</h3>
+                        <p class="text-xs text-gray-500 mb-2">${book.author}</p>
+                        <div class="mt-auto">
+                            <div class="flex items-center gap-2">
+                                <span class="text-primary font-bold text-base">${formatCurrency(book.price)}</span>
+                                <span class="text-gray-400 text-xs line-through">${formatCurrency(book.original)}</span>
+                            </div>
+                            <div class="flex items-center mt-2 text-xs">
+                                <div class="text-yellow-400 flex"><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star-half-stroke"></i></div>
+                                <span class="text-gray-400 ml-1">(Đã bán 120)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+
+        // Init Data
+        const flashSaleGrid = document.getElementById('flash-sale-grid');
+        const mainGrid = document.getElementById('main-grid');
+        // Render 5 cuốn đầu cho Flash Sale (Ngẫu nhiên hoặc lấy đầu)
+        books.slice(0, 5).forEach(book => flashSaleGrid.innerHTML += createBookCard(book));
+       
+        // Khởi tạo hiển thị mặc định
+        filterByCategory('all');
+
+
+        // Render Main Grid với Logic Pagination
+        function renderMainGrid() {
+            mainGrid.innerHTML = "";
+            const booksToShow = currentFilteredBooks.slice(0, displayedCount);
+           
+            booksToShow.forEach(book => {
+                mainGrid.innerHTML += createBookCard(book);
+            });
+
+
+            // Xử lý nút Xem Thêm
+            const loadMoreBtn = document.getElementById('load-more-container');
+            const remainingCount = document.getElementById('remaining-count');
+           
+            if (displayedCount >= currentFilteredBooks.length) {
+                loadMoreBtn.classList.add('hidden');
+            } else {
+                loadMoreBtn.classList.remove('hidden');
+                remainingCount.innerText = currentFilteredBooks.length - displayedCount;
+            }
+        }
+
+
+        // Hàm xử lý nút Xem Thêm
+        function loadMoreBooks() {
+            displayedCount += itemsPerLoad;
+            renderMainGrid();
+        }
+
+
+        // Filter Logic (Đã sửa để reset pagination)
+        function filterByCategory(category) {
+            let title = "";
+            displayedCount = itemsPerLoad; // Reset về hiển thị 10 cuốn đầu tiên khi đổi danh mục
+
+
+            if (category === 'all') {
+                currentFilteredBooks = books;
+                title = "Tất Cả Sản Phẩm";
+            } else {
+                currentFilteredBooks = books.filter(b => b.category === category);
+                switch(category) {
+                    case 'van-hoc': title = "Sách Văn Học"; break;
+                    case 'kinh-te': title = "Sách Kinh Tế"; break;
+                    case 'tam-ly': title = "Tâm Lý - Kỹ Năng"; break;
+                    case 'thieu-nhi': title = "Sách Thiếu Nhi"; break;
+                    case 'ngoai-van': title = "Sách Ngoại Văn"; break;
+                    case 'vpp': title = "Văn Phòng Phẩm & Dụng Cụ"; break;
+                    default: title = "Kết Quả Tìm Kiếm";
+                }
+            }
+            document.getElementById('section-title').innerText = title;
+            document.getElementById('section-title').classList.add('text-primary');
+           
+            renderMainGrid(); // Gọi hàm render mới
+            document.getElementById('main-product-section').scrollIntoView({ behavior: 'smooth' });
+        }
+
+
+        // Search Logic
+        const searchInput = document.getElementById('search-input');
+        const searchSuggestions = document.getElementById('search-suggestions');
+        searchInput.addEventListener('input', function() {
+            const query = this.value.toLowerCase().trim();
+            searchSuggestions.innerHTML = '';
+            if(query.length === 0) {
+                searchSuggestions.classList.add('hidden');
+                return;
+            }
+            const matches = books.filter(b => b.title.toLowerCase().includes(query) || b.author.toLowerCase().includes(query));
+            if (matches.length > 0) {
+                searchSuggestions.classList.remove('hidden');
+                // Chỉ hiện tối đa 5 gợi ý để không quá dài
+                matches.slice(0, 5).forEach(book => {
+                    const div = document.createElement('div');
+                    div.className = "flex items-center gap-3 p-3 hover:bg-gray-100 cursor-pointer border-b border-gray-100 last:border-0";
+                    div.onclick = () => {
+                        openProductModal(book.id);
+                        searchSuggestions.classList.add('hidden');
+                        searchInput.value = book.title;
+                    };
+                    div.innerHTML = `<img src="${book.img}" class="w-10 h-10 object-cover rounded shadow-sm"><div><p class="text-sm font-bold text-gray-800 line-clamp-1">${book.title}</p><p class="text-xs text-gray-500">${book.author}</p></div>`;
+                    searchSuggestions.appendChild(div);
+                });
+            } else {
+                searchSuggestions.classList.remove('hidden');
+                searchSuggestions.innerHTML = `<div class="p-3 text-sm text-gray-500 text-center">Không tìm thấy sách nào.</div>`;
+            }
+        });
+        document.addEventListener('click', function(e) {
+            if (!searchInput.contains(e.target) && !searchSuggestions.contains(e.target)) {
+                searchSuggestions.classList.add('hidden');
+            }
+        });
+        function handleSearch() {
+            const keyword = searchInput.value.toLowerCase();
+            currentFilteredBooks = books.filter(b => b.title.toLowerCase().includes(keyword) || b.author.toLowerCase().includes(keyword));
+            displayedCount = itemsPerLoad; // Reset pagination
+            document.getElementById('section-title').innerText = `Kết quả tìm kiếm cho: "${keyword}"`;
+            renderMainGrid();
+            document.getElementById('main-product-section').scrollIntoView({ behavior: 'smooth' });
+            searchSuggestions.classList.add('hidden');
+        }
+
+
+        // MODAL LOGIC
+        const overlay = document.getElementById('modal-overlay');
+        const loginModal = document.getElementById('login-modal');
+        const registerModal = document.getElementById('register-modal');
+        const productModal = document.getElementById('product-modal');
+        const cartModal = document.getElementById('cart-modal');
+        const paymentModal = document.getElementById('payment-modal');
+        const infoModal = document.getElementById('info-modal');
+
+
+        let currentModalQty = 1;
+
+
+        function openModal(type) {
+            overlay.classList.remove('hidden');
+            setTimeout(() => overlay.classList.remove('opacity-0'), 10);
+           
+            loginModal.classList.add('hidden');
+            registerModal.classList.add('hidden');
+            productModal.classList.add('hidden');
+            cartModal.classList.add('hidden');
+            paymentModal.classList.add('hidden');
+            infoModal.classList.add('hidden');
+
+
+            if (type === 'login') loginModal.classList.remove('hidden');
+            if (type === 'register') registerModal.classList.remove('hidden');
+            if (type === 'cart') {
+                cartModal.classList.remove('hidden');
+                renderCartItems();
+            }
+            if (type === 'payment') {
+                paymentModal.classList.remove('hidden');
+            }
+        }
+
+
+        function openInfoModal(type) {
+            overlay.classList.remove('hidden');
+            setTimeout(() => overlay.classList.remove('opacity-0'), 10);
+           
+            // Ẩn các modal khác
+            loginModal.classList.add('hidden');
+            registerModal.classList.add('hidden');
+            productModal.classList.add('hidden');
+            cartModal.classList.add('hidden');
+            paymentModal.classList.add('hidden');
+           
+            // Hiện modal info
+            infoModal.classList.remove('hidden');
+           
+            // Cập nhật nội dung
+            let title = "";
+            switch(type) {
+                case 'policy-privacy': title = "Chính Sách Bảo Mật"; break;
+                case 'policy-payment': title = "Chính Sách Thanh Toán"; break;
+                case 'policy-return': title = "Chính Sách Đổi Trả"; break;
+                case 'support-faq': title = "Câu Hỏi Thường Gặp"; break;
+                case 'support-request': title = "Gửi Yêu Cầu Hỗ Trợ"; break;
+                case 'support-guide': title = "Hướng Dẫn Đặt Hàng"; break;
+            }
+            document.getElementById('info-title').innerText = title;
+            document.getElementById('info-content').innerHTML = infoContent[type] || "<p>Nội dung đang cập nhật...</p>";
+        }
+
+
+        function openProductModal(bookId) {
+            const book = books.find(b => b.id === bookId);
+            if (!book) return;
+           
+            currentModalQty = 1;
+            document.getElementById('modal-qty').value = currentModalQty;
+            document.getElementById('modal-img').src = book.img;
+            document.getElementById('modal-category').innerText = book.category === 'vpp' ? 'Văn Phòng Phẩm' : 'Sách Quốc Văn';
+            document.getElementById('modal-title').innerText = book.title;
+            document.getElementById('modal-author').innerText = `Tác giả: ${book.author}`;
+            document.getElementById('modal-price').innerText = formatCurrency(book.price);
+            document.getElementById('modal-original').innerText = formatCurrency(book.original);
+            document.getElementById('modal-discount').innerText = book.discount;
+            document.getElementById('modal-desc').innerText = book.desc || "Đang cập nhật...";
+           
+            // Cập nhật sự kiện cho nút Thêm vào giỏ
+            document.getElementById('add-to-cart-btn').onclick = function() {
+                addToCart(book.id, currentModalQty);
+            };
+
+
+            overlay.classList.remove('hidden');
+            productModal.classList.remove('hidden');
+            setTimeout(() => {
+                overlay.classList.remove('opacity-0');
+                productModal.classList.remove('scale-95');
+                productModal.classList.add('scale-100');
+            }, 10);
+        }
+
+
+        function adjustModalQty(change) {
+            currentModalQty += change;
+            if (currentModalQty < 1) currentModalQty = 1;
+            document.getElementById('modal-qty').value = currentModalQty;
+        }
+
+
+        function closeModal() {
+            overlay.classList.add('opacity-0');
+            productModal.classList.remove('scale-100');
+            productModal.classList.add('scale-95');
+            cartModal.classList.add('scale-95');
+            paymentModal.classList.add('scale-95');
+            infoModal.classList.add('scale-95');
+           
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+                loginModal.classList.add('hidden');
+                registerModal.classList.add('hidden');
+                productModal.classList.add('hidden');
+                cartModal.classList.add('hidden');
+                paymentModal.classList.add('hidden');
+                infoModal.classList.add('hidden');
+            }, 300);
+        }
+
+
+        function switchModal(toType) {
+            loginModal.classList.add('hidden');
+            registerModal.classList.add('hidden');
+            if (toType === 'register') registerModal.classList.remove('hidden');
+            else loginModal.classList.remove('hidden');
+        }
+
+
+        function registerNewsletter() {
+            const email = document.getElementById('newsletter-email').value;
+            if(email && email.includes('@')) {
+                alert('Đăng ký nhận ưu đãi thành công!');
+                document.getElementById('newsletter-email').value = '';
+            } else {
+                alert('Vui lòng nhập địa chỉ email hợp lệ!');
+            }
+        }
+
+
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) closeModal();
+        });
+    </script>
+</body>
+</html>
